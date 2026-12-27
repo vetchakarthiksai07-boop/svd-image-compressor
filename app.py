@@ -5,12 +5,12 @@ from PIL import Image
 import streamlit as st
 from svd_utils import (
     calculate_psnr,
+    check_orthogonality,
     compress_image,
     compute_svd,
     energy_retained,
     load_image,
     rank_k_approx,
-    singular_value_check,
     split_channels,
     storage_saved,
     suggest_k,
@@ -94,19 +94,19 @@ div[data-testid="stDataFrame"], table { font-size: 1rem !important; }
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
-# Table linking every function in svd_utils.py to its syllabus topic
+# Table linking every function in svd_utils.py to its Module 10 syllabus topic
 SYLLABUS_ROWS = [
     {"#": 1, "Function": "load_image(file)", "Syllabus Topic": "Image representation (RGB, resize to 500 px)"},
-    {"#": 2, "Function": "split_channels(img)", "Syllabus Topic": "Image as R, G, B matrices"},
-    {"#": 3, "Function": "compute_svd(A)", "Syllabus Topic": "Computation of SVD"},
+    {"#": 2, "Function": "split_channels(img)", "Syllabus Topic": "Relationship between SVD and matrices (R, G, B)"},
+    {"#": 3, "Function": "compute_svd(A)", "Syllabus Topic": "Computation of SVD using NumPy"},
     {"#": 4, "Function": "rank_k_approx(U, S, Vt, k)", "Syllabus Topic": "Dimensionality reduction (A_k)"},
-    {"#": 5, "Function": "compress_image(R, G, B, k)", "Syllabus Topic": "Color SVD image compression"},
-    {"#": 6, "Function": "storage_saved(m, n, k)", "Syllabus Topic": "Storage & compression ratio"},
-    {"#": 7, "Function": "calculate_psnr(original, compressed)", "Syllabus Topic": "Error & quality measurement"},
-    {"#": 8, "Function": "verify_svd(A, U, S, Vt)", "Syllabus Topic": "Proof that A = U S Vᵀ"},
-    {"#": 9, "Function": "singular_value_check(A, S)", "Syllabus Topic": "Link to eigenvalues (Module 6)"},
-    {"#": 10, "Function": "energy_retained(S, k)", "Syllabus Topic": "Cumulative energy / variance kept"},
-    {"#": 11, "Function": "suggest_k(S, target)", "Syllabus Topic": "Choosing k for a target energy %"},
+    {"#": 5, "Function": "compress_image(R, G, B, k)", "Syllabus Topic": "Image compression (color RGB)"},
+    {"#": 6, "Function": "storage_saved(m, n, k)", "Syllabus Topic": "Image compression & storage saving"},
+    {"#": 7, "Function": "calculate_psnr(original, compressed)", "Syllabus Topic": "Image compression quality (PSNR)"},
+    {"#": 8, "Function": "verify_svd(A, U, S, Vt)", "Syllabus Topic": "Relationship between SVD and matrices (A = U S Vᵀ)"},
+    {"#": 9, "Function": "check_orthogonality(U, Vt)", "Syllabus Topic": "Definition & properties (UᵀU = I, VᵀV = I)"},
+    {"#": 10, "Function": "energy_retained(S, k)", "Syllabus Topic": "Dimensionality reduction (energy kept)"},
+    {"#": 11, "Function": "suggest_k(S, target)", "Syllabus Topic": "Dimensionality reduction (choosing k)"},
 ]
 
 
@@ -314,7 +314,7 @@ MATRIX_PRESETS = {
 }
 
 
-# Let the user edit a 3x3 matrix and verify SVD + Module 6 eigenvalue link
+# Let the user edit a 3x3 matrix and verify Module 10 SVD properties
 def show_matrix_lab():
     choice = st.selectbox("Pick a 3×3 matrix preset", list(MATRIX_PRESETS.keys()))
     base = MATRIX_PRESETS[choice]
@@ -323,33 +323,43 @@ def show_matrix_lab():
     edited = st.data_editor(data, key="lab_" + choice, hide_index=True, disabled=["Row"], column_config={"col 1": fmt, "col 2": fmt, "col 3": fmt}, width="stretch")
     A = table_to_matrix(edited)
     U, S, Vt = compute_svd(A)
-    eigs = np.sort(np.real(np.linalg.eigvals(A.T @ A)))[::-1]
-    show_matrix_results(A, U, S, Vt, U @ np.diag(S) @ Vt, eigs)
+    show_matrix_results(A, U, S, Vt, U @ np.diag(S) @ Vt)
 
 
-# Render the 3x3 factor matrices (3 decimals, no index) and clear checks
-def show_matrix_results(A, U, S, Vt, rebuilt, eigs):
+# Render the 3x3 factor matrices (3 decimals, no index) and Module 10 checks
+def show_matrix_results(A, U, S, Vt, rebuilt):
     for label, mat in [("U (Left singular vectors)", U), ("diag(S) (Singular values)", np.diag(S)), ("Vᵀ (Right singular vectors)", Vt), ("Rebuilt matrix: U @ diag(S) @ Vt", rebuilt)]:
         st.write(f"**{label}**")
         st.dataframe(matrix_to_table(mat), hide_index=True, row_height=38, width="stretch")
-    st.write("**Module 6 Eigenvalue Link (σᵢ vs √λᵢ of AᵀA)**")
-    eig_tbl = {"Row": ["row 1", "row 2", "row 3"], "σᵢ": [f"{v:.3f}" for v in S], "λᵢ (AᵀA)": [f"{v:.3f}" for v in eigs], "√λᵢ": [f"{v:.3f}" for v in np.sqrt(np.maximum(eigs, 0))]}
-    st.dataframe(eig_tbl, hide_index=True, row_height=38, width="stretch")
-    ok_svd, ok_eig = verify_svd(A, U, S, Vt), singular_value_check(A, S)
-    st.success("✅ A = U S Vt matches: the SVD is correct") if ok_svd else st.error("❌ A = U S Vt does not match")
-    st.success("✅ Singular values match √eigenvalues of AᵀA: the Module 6 link holds") if ok_eig else st.error("❌ Eigenvalue check did not match")
+    st.write("**Orthogonality Check (UᵀU and VᵀV should equal Identity I)**")
+    o1, o2 = st.columns(2)
+    with o1:
+        st.caption("Uᵀ × U")
+        st.dataframe(matrix_to_table(U.T @ U), hide_index=True, row_height=38, width="stretch")
+    with o2:
+        st.caption("Vᵀ × V")
+        st.dataframe(matrix_to_table(Vt @ Vt.T), hide_index=True, row_height=38, width="stretch")
+    ok_svd = verify_svd(A, U, S, Vt)
+    u_ok, vt_ok = check_orthogonality(U, Vt)
+    order_ok = bool(np.all(S >= 0) and np.all(S[:-1] >= S[1:]))
+    st.success("✅ A = U S Vᵀ matches: multiplying the factors rebuilds A") if ok_svd else st.error("❌ A = U S Vᵀ does not match")
+    st.success("✅ UᵀU = I and VᵀV = I: U and Vᵀ are orthogonal matrices") if (u_ok and vt_ok) else st.error("❌ Orthogonality check did not match")
+    st.success("✅ Singular values satisfy σ₁ ≥ σ₂ ≥ σ₃ ≥ 0 (non-negative and sorted)") if order_ok else st.error("❌ Singular value ordering check failed")
 
 
-# Show textbook formulas, explanation, and mapping to svd_utils.py functions
+# Show Module 10 formulas, need for SVD, and mapping to svd_utils.py functions
 def show_syllabus_tab(m, n, k):
     st.latex(r"A = U S V^T \qquad A_k = \sum_{i=1}^{k} \sigma_i u_i v_i^T")
     st.write(
-        "SVD splits an image matrix A into three simpler parts: U, S, and V^T.\n"
-        "The numbers in S (singular values) are sorted from biggest to smallest, so the first few hold most of the picture.\n"
-        "Keeping only the top k values shrinks the data needed while keeping the image looking almost the same."
+        "**Why SVD is needed:** SVD works on **any** rectangular `m × n` matrix (like a photo), "
+        "splitting it into three simpler matrices `U`, `S`, and `Vᵀ`.\n\n"
+        "**Key properties:** `U` and `Vᵀ` are orthogonal (`UᵀU = I`, `VᵀV = I`), and the singular values "
+        "in `S` are non-negative and sorted from largest to smallest.\n\n"
+        "**Image compression:** Keeping only the top `k` singular values reduces dimensionality and shrinks "
+        "the numbers stored while preserving the main image."
     )
     st.info(f"For your {m}×{n} image at k = {k}: original stores 3×({m}×{n}) = {3*m*n:,} numbers; SVD stores 3×{k}×({m}+{n}+1) = {3*k*(m+n+1):,} numbers.")
-    st.write("### How Code Maps to the Syllabus (`svd_utils.py`)")
+    st.write("### How Code Maps to Module 10 (`svd_utils.py`)")
     st.dataframe(SYLLABUS_ROWS, hide_index=True, row_height=36, width="stretch")
 
 
@@ -358,9 +368,9 @@ st.markdown(
     '<div class="hero">'
     '<span class="pill">Linear Algebra Essentials</span>'
     '<span class="pill">Module 10 • SVD</span>'
-    '<span class="pill">Module 6 Link</span>'
+    '<span class="pill">Image Compression</span>'
     '<h1>📐 SVD Image Compressor</h1>'
-    '<p>An interactive mathematics lab showing how Singular Value Decomposition compresses matrices and images.</p>'
+    '<p>An interactive mathematics lab demonstrating Singular Value Decomposition, dimensionality reduction, and image compression with NumPy.</p>'
     '</div>',
     unsafe_allow_html=True,
 )
@@ -455,5 +465,5 @@ with tab_guide:
 show_explanation_box(k, max_k, saved, energy, psnr)
 
 # Step 7: collapsed 3x3 Matrix Lab placed below the main compressor results
-with st.expander("3×3 Matrix Lab (Prove A = U S Vᵀ & Module 6 Eigenvalue Link)", expanded=False):
+with st.expander("3×3 Matrix Lab (Prove A = U S Vᵀ & SVD Properties)", expanded=False):
     show_matrix_lab()
