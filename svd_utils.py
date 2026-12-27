@@ -99,18 +99,17 @@ def verify_svd(A, U, S, Vt):
     return matches
 
 
-# Step 9: link singular values to eigenvalues of A^T A (Module 6 link)
-def singular_value_check(A, S):
-    # Find eigenvalues of A^T A, keep real parts, and sort largest first
-    eigs = np.sort(np.real(np.linalg.eigvals(A.T @ A)))[::-1]
-    # Replace tiny negative rounding values with 0 before square root
-    sqrt_eigs = np.sqrt(np.maximum(eigs[:len(S)], 0))
-    # Compare against singular values S and print the results
-    matches = np.allclose(S, sqrt_eigs)
-    print("Singular values S:", np.round(S, 4))
-    print("Sqrt eigenvalues of A^T A:", np.round(sqrt_eigs, 4))
-    print("Do they match?", matches)
-    return matches
+# Step 9: check SVD orthogonality property U^T U = I and V^T V = I (Module 10)
+def check_orthogonality(U, Vt):
+    # Identity matrix of size k x k (number of singular values)
+    I = np.eye(U.shape[1])
+    # Check whether columns of U and rows of Vt are orthonormal
+    u_ok = np.allclose(U.T @ U, I)
+    vt_ok = np.allclose(Vt @ Vt.T, I)
+    # Print the results clearly so they can be checked in the terminal
+    print("Is U^T @ U equal to Identity I?", u_ok)
+    print("Is Vt @ Vt^T equal to Identity I?", vt_ok)
+    return u_ok, vt_ok
 
 
 # Step 10: compute % of total matrix energy kept by top k singular values
